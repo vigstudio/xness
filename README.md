@@ -1,80 +1,158 @@
-# xness — Exness Manager + bot asiaBO
+<div align="center">
 
-Tải về, chạy trên máy của bạn. Hai phần dùng chung một bộ chỉ báo (`ui/indicators.js`):
+# 📈 xness
 
-| Phần | Làm gì |
-|---|---|
-| **App desktop** (Tauri, Rust + JS, macOS) | Quản lý tài khoản Exness qua Trading API: xem vốn, vị thế, lịch sử, thống kê; chart nến + SMC/PA; đặt/sửa/đóng lệnh; backtest, paper trading, auto trade |
-| **Bot nền** (`bot/server.mjs`, Node, không dependency) | Bản headless của Auto trade, chạy trong terminal: chiến lược asiaBO, tự đặt lệnh có SL/TP; kèm web **chỉ xem** realtime tại `http://localhost:8787` |
+**Trạm giao dịch Exness tự chạy trên máy bạn: app quản lý + bot tự động + chart SMC realtime.**
 
-> ⚠️ **Cảnh báo rủi ro.** Đây là phần mềm đặt lệnh bằng tiền thật. Kết quả backtest không đảm bảo lợi nhuận. Tác giả đã từng cháy tài khoản thử nghiệm. Chạy paper / tài khoản Cent nhỏ trước, chỉ dùng tiền chấp nhận mất. Không có bảo hành.
+Không server trung gian · Không dependency Node · Key nằm trên máy bạn
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-22c55e.svg)](LICENSE)
+![Rust](https://img.shields.io/badge/Rust-Tauri_2-f97316?logo=rust&logoColor=white)
+![Node](https://img.shields.io/badge/Node-%E2%89%A5_20.6-339933?logo=node.js&logoColor=white)
+![Dependencies](https://img.shields.io/badge/npm_deps-0-0ea5e9)
+![Platform](https://img.shields.io/badge/app-macOS-111827?logo=apple&logoColor=white)
+![Exness](https://img.shields.io/badge/Exness-Trading_API-facc15)
+
+[Tính năng](#-tính-năng) · [Bắt đầu nhanh](#-bắt-đầu-nhanh) · [Bot](#-bot-nền) · [Chiến lược](#-chiến-lược-asiabo) · [Cấu hình](#%EF%B8%8F-cấu-hình)
+
+</div>
+
+> [!CAUTION]
+> **Tiền thật, rủi ro thật.** Bot tự đặt lệnh trên tài khoản của bạn. Backtest đẹp không có nghĩa là lãi. Tác giả từng cháy tài khoản thử nghiệm. Chạy paper / tài khoản Cent nhỏ trước, chỉ dùng tiền bạn chấp nhận mất.
 
 ---
 
-## 1. Yêu cầu
+## ✨ Tính năng
 
-- Tài khoản Exness có bật **Trading API** (API key dạng `exnsk-…` + private key Ed25519 dạng **128 ký tự hex** = seed 32 byte + public key 32 byte).
-- App: macOS, [Rust](https://rustup.rs) stable (Cargo). Không cần Node/Tauri CLI.
-- Bot nền: [Node.js](https://nodejs.org) **≥ 20.6** (cần `--env-file`), chạy được trên macOS/Linux/Windows.
+<table>
+<tr>
+<td width="50%" valign="top">
 
-## 2. Cấu trúc
+### 🖥️ App desktop
+*Tauri 2 · Rust · JS thuần*
 
+- 💼 Nhiều tài khoản, private key cất trong **macOS Keychain**
+- 📊 Tổng quan vốn, equity, margin, vị thế, lệnh chờ
+- 🕯️ Chart nến kéo/zoom/giãn trục **như TradingView**
+- 🧠 SMC tự vẽ: swing, BOS/CHoCH, order block, FVG, liquidity, fibo
+- 🎯 Đặt Market / Limit / Stop, sửa SL/TP, hủy, đóng
+- 🧪 Backtest · 📝 Paper trading · 🤖 Auto trade
+- 📈 Thống kê: tỉ lệ thắng, lãi/lỗ theo ngày, lệnh tốt/tệ nhất
+
+</td>
+<td width="50%" valign="top">
+
+### 🤖 Bot nền
+*1 file Node · 0 dependency*
+
+- ⚡ Chiến lược **asiaBO** lọc xu hướng H4, luôn có SL/TP
+- 🛡️ Quản lý rủi ro: % mỗi lệnh, trần rủi ro, lỗ tối đa/ngày, mức sàn equity
+- 🧯 Tự dừng khi lệnh bị từ chối, lỗ quá ngưỡng, kết quả không rõ
+- 🌐 Web xem **realtime** (SSE 2 giây) tại `localhost:8787`
+- 💹 Lãi/lỗ thả nổi từng lệnh, tab lệnh đang mở / lịch sử đã chốt
+- 🔒 Web chỉ nghe localhost, chỉ `GET`, không có nút đặt lệnh
+
+</td>
+</tr>
+</table>
+
+## 🧭 Kiến trúc
+
+```mermaid
+flowchart LR
+    subgraph May["💻 Máy của bạn"]
+        direction TB
+        App["🖥️ App Tauri<br/><sub>src/ + ui/</sub>"]
+        Bot["🤖 Bot Node<br/><sub>bot/server.mjs</sub>"]
+        Ind["🧠 ui/indicators.js<br/><sub>SMC · tín hiệu · sizing</sub>"]
+        Web["🌐 Web xem<br/><sub>localhost:8787</sub>"]
+        App --> Ind
+        Bot --> Ind
+        Bot -- SSE --> Web
+    end
+    App -- "Ed25519 ký EXN-*" --> API[("☁️ Exness<br/>Trading API")]
+    Bot -- "Ed25519 ký EXN-*" --> API
 ```
-src/main.rs          Tauri commands (tài khoản, overview, deals, nến, đặt/sửa/hủy/đóng lệnh)
-src/exness.rs        Client HTTP + ký EXN-* headers bằng Ed25519
-examples/probe.rs    Công cụ CHỈ ĐỌC: gọi GET tùy ý bằng tài khoản đã lưu
-ui/                  Giao diện app (index.html, app.js, chart.js)
-ui/indicators.js     Chỉ báo, SMC, tín hiệu (asiaBO, sweepUS…), backtest, sizing
-ui/stats.js          Thống kê lịch sử deal
-bot/server.mjs       Bot nền + web xem (127.0.0.1:8787)
-bot/index.html, view.js   Giao diện web xem
-data/                Trạng thái bot (tự tạo khi chạy, không commit)
-```
 
-## 3. App desktop (macOS)
+App và bot dùng **chung một bộ chỉ báo**, nên tín hiệu backtest trong app trùng với tín hiệu bot đánh thật.
 
-### Cài & chạy
+## 🚀 Bắt đầu nhanh
+
+**Cần:** tài khoản Exness bật **Trading API** — API key `exnsk-…` + private key Ed25519 **128 ký tự hex** (seed 32 byte + public 32 byte).
 
 ```bash
-git clone https://github.com/vigstudio/xness.git
-cd xness
+git clone https://github.com/vigstudio/xness.git && cd xness
+```
+
+<table>
+<tr><th>🖥️ App (macOS, cần <a href="https://rustup.rs">Rust</a>)</th><th>🤖 Bot (mọi OS, cần <a href="https://nodejs.org">Node ≥ 20.6</a>)</th></tr>
+<tr>
+<td valign="top">
+
+```bash
 cargo run --release
 ```
 
-`ui/` được nhúng vào binary (feature `custom-protocol` mặc định), không cần dev server.
+Bấm **+ Thêm** → điền Account ID, API key, private key → **Lưu**.
 
-### Thêm tài khoản
+</td>
+<td valign="top">
 
-1. Bấm **+ Thêm**.
-2. Điền **Account ID**, **API key** (`exnsk-…`), **Private key (128 hex)**, tên hiển thị, gateway (mặc định `https://api.exness.com`).
-3. **Lưu**. Private key lưu vào **macOS Keychain** (service `com.vingamagic.exness-manager`), danh sách tài khoản (không chứa private key) ở `~/Library/Application Support/com.vingamagic.exness-manager/accounts.json`.
+```bash
+touch .env && chmod 600 .env
+# điền .env (xem bên dưới)
+node --env-file=.env bot/server.mjs
+```
 
-### Các tab
+Mở **http://localhost:8787**
+
+</td>
+</tr>
+</table>
+
+> [!WARNING]
+> Không chạy **Auto trade trong app** cùng lúc với **bot nền** trên cùng tài khoản — hai bot sẽ đặt lệnh chồng nhau.
+
+---
+
+## 🖥️ App desktop
+
+`ui/` được nhúng thẳng vào binary, không cần dev server hay Tauri CLI.
 
 | Tab | Nội dung |
 |---|---|
-| **Tổng quan** | Số dư, equity, margin, vị thế/lệnh chờ đang mở |
-| **Giao dịch** | Chart nến (kéo, zoom, kéo trục giá như TradingView), SMC: swing, BOS/CHoCH, order block, FVG, liquidity; đặt lệnh Market/Limit/Stop với SL/TP, sửa, hủy, đóng |
-| **Paper trading** | Chạy tín hiệu trên giá thật, không đặt lệnh |
-| **Auto trade** | Bot chạy trong app (cùng logic với bot nền). Có giới hạn rủi ro %/lệnh, rủi ro tối đa, lỗ tối đa/ngày, số lệnh/ngày |
-| **Lịch sử giao dịch** | Deal đã đóng, lọc theo mã/loại/kỳ |
-| **Thống kê** | Tỉ lệ thắng, lãi/lỗ, lệnh tốt/tệ nhất, theo ngày |
+| 📊 **Tổng quan** | Số dư, equity, margin, vị thế / lệnh chờ đang mở |
+| 🕯️ **Giao dịch** | Chart + SMC, đặt lệnh Market/Limit/Stop có SL/TP, sửa, hủy, đóng |
+| 📝 **Paper trading** | Chạy tín hiệu trên giá thật, không đặt lệnh |
+| 🤖 **Auto trade** | Bot trong app, cùng logic bot nền, đủ bộ giới hạn rủi ro |
+| 📜 **Lịch sử giao dịch** | Deal đã đóng, lọc theo mã / loại / kỳ |
+| 📈 **Thống kê** | Tỉ lệ thắng, lãi/lỗ, theo ngày, lệnh tốt/tệ nhất |
 
-> **Không chạy Auto trade trong app cùng lúc với bot nền trên cùng tài khoản** — hai bot sẽ đặt lệnh chồng nhau.
+<details>
+<summary>🔐 Key được lưu ở đâu?</summary>
 
-### Kiểm tra tài khoản (chỉ đọc)
+- **Private key** → macOS Keychain, service `com.vingamagic.exness-manager`.
+- **Danh sách tài khoản** (không có private key) → `~/Library/Application Support/com.vingamagic.exness-manager/accounts.json`.
+- Key không bao giờ gửi tới UI hay ghi log.
+
+</details>
+
+<details>
+<summary>🔎 Gọi thử API (chỉ đọc)</summary>
 
 ```bash
 cargo run --example probe -- <account_id> "/v1/trading/accounts/{id}/snapshot"
 ```
 
-Cần mở app ít nhất 1 lần để có `access_point`. Không in key/headers.
+Cần mở app ít nhất 1 lần để có `access_point`. Không in key / headers, không có lệnh ghi.
 
-## 4. Bot nền (Node)
+</details>
 
-### 4.1 Cấu hình key
+## 🤖 Bot nền
 
-Tạo file `.env` ở thư mục gốc repo (đã nằm trong `.gitignore`, **không bao giờ commit**):
+### 1️⃣ Điền `.env`
+
+File ở thư mục gốc repo, đã nằm trong `.gitignore` — **đừng bao giờ commit**.
 
 ```ini
 ACCOUNT=<account_id>
@@ -85,77 +163,37 @@ EXN_KEY=<private key 128 hex>
 # ACCESS_POINT=https://...           (tuỳ chọn, mặc định tự hỏi gateway)
 ```
 
-macOS/Linux nên khóa quyền đọc:
-
-```bash
-chmod 600 .env
-```
-
-### 4.2 Chạy
+### 2️⃣ Chạy
 
 ```bash
 node --env-file=.env bot/server.mjs
 ```
 
-Mở http://localhost:8787 để xem chart, lệnh đang mở (lãi/lỗ thả nổi), lịch sử đã chốt, nhật ký. Web chỉ nghe `127.0.0.1`, chỉ nhận `GET`, không có nút đặt lệnh.
+Bot khởi động ở chế độ **👀 chỉ xem**: đồng bộ vốn, nến, deal, **chưa đặt lệnh**. Máy phải bật và có mạng; tắt terminal là tắt bot.
 
-Máy phải bật và có mạng thì bot mới chạy. Tắt terminal = tắt bot.
-
-### 4.3 Bật / tắt đặt lệnh
-
-Khởi động xong bot ở chế độ **chỉ xem** (đồng bộ vốn, nến, deal, không đặt lệnh). Bật đặt lệnh, ở terminal khác:
+### 3️⃣ Bật đặt lệnh
 
 ```bash
 touch data/enable
 ```
 
-File tự xóa sau khi bot nhận, nhật ký ghi `▶ Bật bot`. Trạng thái bật được lưu, lần chạy sau vẫn bật. Tắt hẳn: `Ctrl-C`, rồi sửa `"on": false` trong `data/state.json`.
+Nhật ký hiện `▶ Bật bot`. Trạng thái bật được lưu cho lần chạy sau. Tắt hẳn: `Ctrl-C` rồi sửa `"on": false` trong `data/state.json`.
 
-Bot tự dừng khi: 2 lần lệnh bị từ chối liên tiếp, không rõ kết quả lệnh, equity dưới mức sàn, lỗ trong ngày vượt giới hạn.
-
-> **Không chạy Auto trade trong app cùng lúc với bot nền trên cùng tài khoản.**
-
-### 4.4 Cấu hình
-
-Trạng thái ở `data/state.json`, lịch sử deal ở `data/deals.json`. **Chỉ sửa khi bot đã dừng** (bot ghi đè khi đang chạy).
-
-| Khóa | Ý nghĩa | Mặc định |
-|---|---|---|
-| `auto.ins` | Mã hiển thị trên chart | `EURUSD` |
-| `auto.tf` | Khung nến | `M15` |
-| `auto.rr` | R:R chốt lời | `2` |
-| `auto.exec` | `market` / `instant` | `market` |
-| `risk.pct` | % rủi ro mỗi lệnh | `5` |
-| `risk.max` | Bỏ lệnh nếu lot tối thiểu rủi ro vượt % này | `100` (nên đặt 20) |
-| `risk.dayLoss` | Dừng khi lỗ trong ngày ≥ % (0 = tắt) | `0` |
-| `risk.maxDay` | Số lệnh tối đa/ngày (0 = không giới hạn) | `0` |
-| `risk.floor` | Dừng khi equity < % vốn lúc bật (0 = tắt) | `0` |
-
-Ví dụ `data/state.json` tối thiểu:
-
-```json
-{ "auto": { "on": false, "log": [], "ins": "EURUSD", "tf": "M15", "rr": 2, "exec": "market" },
-  "risk": { "pct": 2, "max": 20, "dayLoss": 5 } }
+```mermaid
+stateDiagram-v2
+    direction LR
+    [*] --> ChiXem: node bot/server.mjs
+    ChiXem --> DangDanh: touch data/enable
+    DangDanh --> ChiXem: tự dừng 🧯
+    DangDanh --> [*]: Ctrl-C
+    ChiXem: 👀 Chỉ xem
+    DangDanh: 🤖 Đang đánh
 ```
 
-Danh sách mã bot đánh nằm ở hằng `SYMS` trong `bot/server.mjs` (mỗi mã: giờ UTC hết nhận tín hiệu `until`, số chữ số `d`, kích thước lot `size`). Tài khoản Cent: `contract` tính theo USC (EURUSD = 100000, XAUUSD = 100).
+**🧯 Tự dừng khi:** 2 lệnh bị từ chối liên tiếp · không rõ kết quả lệnh · equity dưới mức sàn · lỗ trong ngày vượt giới hạn.
 
-Xóa lịch sử hiển thị mà không kéo lại 30 ngày cũ (bot đang dừng):
-
-```bash
-echo "{\"synced_to\":$(date +%s),\"deals\":[]}" > data/deals.json
-```
-
-### 4.5 Chiến lược asiaBO
-
-- Vùng phiên Á: high/low nến 00:00–07:00 UTC.
-- Tín hiệu: nến đóng ngoài vùng trong 07:00–16:00 UTC, cùng chiều xu hướng H4 (cấu trúc swing).
-- SL = giữa vùng, TP = `rr` × rủi ro. Mỗi mã tối đa 1 vị thế/lệnh chờ.
-- Lot tính theo `risk.pct` của equity; bỏ lệnh nếu lot tối thiểu rủi ro quá `risk.max`.
-- Đóng vị thế bot lúc 23:45 UTC.
-- Vị thế **không có SL** được coi là lệnh tay → bot bỏ qua.
-
-### 4.6 API web xem
+<details>
+<summary>🌐 API web xem</summary>
 
 | Đường dẫn | Nội dung |
 |---|---|
@@ -165,30 +203,121 @@ echo "{\"synced_to\":$(date +%s),\"deals\":[]}" > data/deals.json
 | `/api/deals` | Lịch sử deal |
 | `/api/live` | SSE: nến mới, `snap` (vị thế + lãi/lỗ thả nổi, 2 giây), `deals` |
 
-## 5. Kiểm thử
+</details>
 
-```bash
-node ui/indicators.test.js
+## 🎯 Chiến lược asiaBO
+
+*Asia Breakout* — đánh phá vỡ vùng tích lũy phiên Á, theo xu hướng khung lớn.
+
+```mermaid
+gantt
+    title Một ngày giao dịch (giờ UTC)
+    dateFormat HH:mm
+    axisFormat %H:%M
+    todayMarker off
+    section Vùng giá
+    Phiên Á đo high và low         :a, 00:00, 7h
+    section Tín hiệu
+    Nến đóng ngoài vùng → vào lệnh  :b, 07:00, 9h
+    section Đóng
+    Đóng vị thế còn mở              :milestone, m1, 23:45, 0m
 ```
 
-```bash
-node ui/stats.test.js
-```
+| | Quy tắc |
+|---|---|
+| 📦 **Vùng** | High / low nến 00:00–07:00 UTC |
+| 🚦 **Vào lệnh** | Nến đóng ngoài vùng trong 07:00–16:00 UTC, **cùng chiều xu hướng H4** |
+| 🛑 **SL** | Giữa vùng |
+| 🎯 **TP** | `rr` × rủi ro |
+| ⚖️ **Lot** | `risk.pct` % equity; bỏ lệnh nếu lot tối thiểu rủi ro quá `risk.max` |
+| 🔁 **Giới hạn** | Mỗi mã tối đa 1 vị thế / lệnh chờ |
+| ✋ **Lệnh tay** | Vị thế **không có SL** được coi là lệnh tay → bot bỏ qua |
+
+## ⚙️ Cấu hình
+
+Nằm ở `data/state.json` (lịch sử deal ở `data/deals.json`). **Chỉ sửa khi bot đã dừng** — bot ghi đè khi đang chạy.
+
+| Khóa | Ý nghĩa | Mặc định |
+|---|---|---|
+| `auto.ins` | Mã hiển thị trên chart | `EURUSD` |
+| `auto.tf` | Khung nến | `M15` |
+| `auto.rr` | R:R chốt lời | `2` |
+| `auto.exec` | `market` / `instant` | `market` |
+| `risk.pct` | % rủi ro mỗi lệnh | `5` |
+| `risk.max` | Bỏ lệnh nếu lot tối thiểu rủi ro vượt % này | `100` *(nên 20)* |
+| `risk.dayLoss` | Dừng khi lỗ trong ngày ≥ % (0 = tắt) | `0` |
+| `risk.maxDay` | Số lệnh tối đa / ngày (0 = không giới hạn) | `0` |
+| `risk.floor` | Dừng khi equity < % vốn lúc bật (0 = tắt) | `0` |
+
+> [!TIP]
+> Cấu hình an toàn để bắt đầu:
+> ```json
+> { "auto": { "on": false, "log": [], "ins": "EURUSD", "tf": "M15", "rr": 2, "exec": "market" },
+>   "risk": { "pct": 2, "max": 20, "dayLoss": 5 } }
+> ```
+
+<details>
+<summary>🪙 Thêm / đổi mã giao dịch</summary>
+
+Danh sách mã bot đánh là hằng `SYMS` trong `bot/server.mjs`. Mỗi mã có: giờ UTC hết nhận tín hiệu `until`, số chữ số `d`, kích thước lot `size`.
+
+Tài khoản **Cent**: `contract` tính theo USC — EURUSD = `100000`, XAUUSD = `100`.
+
+</details>
+
+<details>
+<summary>🧹 Xóa lịch sử hiển thị</summary>
+
+Khi bot đang dừng (không kéo lại 30 ngày cũ):
 
 ```bash
-node bot/server.mjs test
+echo "{\"synced_to\":$(date +%s),\"deals\":[]}" > data/deals.json
 ```
+
+</details>
+
+## 🗂️ Cấu trúc
+
+```
+📁 src/
+   main.rs            Tauri commands: tài khoản, overview, deals, nến, đặt/sửa/hủy/đóng lệnh
+   exness.rs          HTTP client + ký EXN-* headers bằng Ed25519
+📁 ui/
+   app.js · chart.js  Giao diện app, chart canvas
+   indicators.js      Chỉ báo, SMC, tín hiệu (asiaBO, sweepUS…), backtest, sizing
+   stats.js           Thống kê lịch sử deal
+📁 bot/
+   server.mjs         Bot nền + web xem (127.0.0.1:8787)
+   index.html · view.js   Giao diện web xem
+📁 examples/
+   probe.rs           Gọi GET tùy ý, chỉ đọc
+📁 data/              Trạng thái bot (tự tạo, không commit)
+```
+
+## 🧪 Kiểm thử
 
 ```bash
-cargo test
+node ui/indicators.test.js && node ui/stats.test.js && node bot/server.mjs test && cargo test
 ```
 
-## 6. Giới hạn API Exness đã gặp
+## 📡 Ghi chú API Exness
 
-- Nến: 2 req/giây; snapshot: 2 req/giây; toàn tài khoản: 15 req/giây → server xếp hàng request nến ≥ 550 ms.
-- Đôi khi `401 AUTH_INVALID_SIGNATURE` ngẫu nhiên → GET tự ký lại, thử 1 lần.
-- Snapshot không trả lãi/lỗ vị thế → server tự tính từ giá bid/ask × volume × contract_size (×100 với tài khoản Cent).
+| Gặp | Cách xử lý |
+|---|---|
+| Nến 2 req/s, snapshot 2 req/s, toàn tài khoản 15 req/s | Xếp hàng request nến cách nhau ≥ 550 ms |
+| `401 AUTH_INVALID_SIGNATURE` ngẫu nhiên | GET tự ký lại, thử 1 lần |
+| Snapshot không trả lãi/lỗ vị thế | Tự tính từ bid/ask × volume × contract_size (×100 với Cent) |
 
-## License
+## 🤝 Đóng góp
 
-[MIT](LICENSE). Phần mềm cung cấp "nguyên trạng", không bảo hành; bạn tự chịu mọi rủi ro giao dịch.
+Issue và PR luôn được chào đón. Trước khi gửi PR, chạy bộ [kiểm thử](#-kiểm-thử).
+
+## 📄 License
+
+[MIT](LICENSE) © vigstudio — phần mềm cung cấp "nguyên trạng", không bảo hành; bạn tự chịu mọi rủi ro giao dịch.
+
+<div align="center">
+
+⭐ **Thấy hữu ích? Cho repo một sao!** ⭐
+
+</div>
