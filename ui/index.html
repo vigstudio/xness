@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Exness Manager</title>
+<style>
+  :root { color-scheme: light dark; --bg:#f6f7f9; --panel:#fcfcfb; --line:#e1e0d9; --axis:#c3c2b7; --muted:#6b6a65; --ink:#0b0b0b;
+    --accent:#2a78d6; --pos:#2a78d6; --neg:#e34948; --up:#006300; --down:#d03b3b; --warn:#b26b00; --danger:#d03b3b; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0d0d0d; --panel:#1a1a19; --line:#2c2c2a; --axis:#383835; --muted:#a3a29b; --ink:#f0efec;
+    --accent:#3987e5; --pos:#3987e5; --neg:#e66767; --up:#0ca30c; --down:#e66767; --warn:#fab219; --danger:#e66767; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.45 system-ui, -apple-system, sans-serif; background:var(--bg); color:var(--ink); display:grid; grid-template-columns:240px 1fr; height:100vh; }
+  aside { background:var(--panel); border-right:1px solid var(--line); display:flex; flex-direction:column; }
+  aside header { padding:14px 16px; font-weight:600; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; align-items:center; }
+  #list { list-style:none; margin:0; padding:6px; overflow:auto; flex:1; }
+  #list button { all:unset; display:block; width:100%; padding:9px 10px; border-radius:6px; cursor:pointer; }
+  #list button:hover, #list button:focus-visible { background:var(--bg); outline:none; }
+  #list button[aria-current="true"] { background:color-mix(in srgb, var(--accent) 15%, transparent); }
+  #list small, .muted { color:var(--muted); }
+  #list small { display:block; }
+  main { padding:20px 28px 40px; overflow:auto; }
+  h1 { margin:0; font-size:20px; }
+  h2 { font-size:15px; margin:24px 0 8px; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:12px 0; }
+  .spacer { flex:1; }
+  button.btn, select { border:1px solid var(--line); background:var(--panel); color:inherit; padding:6px 11px; border-radius:6px; cursor:pointer; font:inherit; }
+  button.btn:hover { border-color:var(--accent); }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  button.danger { color:var(--danger); }
+  button:disabled { opacity:.5; cursor:default; }
+  [role=tablist] { display:flex; gap:2px; border-bottom:1px solid var(--line); margin-top:14px; }
+  [role=tab] { all:unset; padding:8px 14px; cursor:pointer; border-bottom:2px solid transparent; color:var(--muted); }
+  [role=tab][aria-selected=true] { color:var(--ink); border-color:var(--accent); font-weight:600; }
+  [role=tab]:focus-visible { outline:2px solid var(--accent); }
+  .tiles { display:grid; grid-template-columns:repeat(auto-fill, minmax(165px, 1fr)); gap:10px; }
+  .tile { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:10px 14px; }
+  .tile dt { color:var(--muted); font-size:12px; }
+  .tile dd { margin:2px 0 0; font-size:18px; font-weight:600; font-variant-numeric:tabular-nums; }
+  .tile small { display:block; color:var(--muted); font-weight:400; font-size:12px; }
+  .info { display:grid; grid-template-columns:max-content 1fr; gap:4px 18px; margin:0; }
+  .info dt { color:var(--muted); }
+  .info dd { margin:0; }
+  table { width:100%; border-collapse:collapse; background:var(--panel); border:1px solid var(--line); border-radius:8px; font-variant-numeric:tabular-nums; }
+  th, td { padding:6px 10px; border-bottom:1px solid var(--line); text-align:left; white-space:nowrap; }
+  th { color:var(--muted); font-weight:500; font-size:12px; position:sticky; top:0; background:var(--panel); }
+  td.n, th.n { text-align:right; }
+  .scroll { max-height:420px; overflow:auto; border-radius:8px; }
+  .up { color:var(--up); } .down { color:var(--down); }
+  .st-good { color:var(--up); } .st-warn { color:var(--warn); } .st-bad { color:var(--down); }
+  .chart { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:10px; }
+  .chart svg { display:block; width:100%; height:auto; overflow:visible; }
+  .chart text { fill:var(--muted); font-size:11px; }
+  .chart .pos { fill:var(--pos); } .chart .neg { fill:var(--neg); }
+  .chart .grid { stroke:var(--line); } .chart .base { stroke:var(--axis); }
+  .chart .line { stroke:var(--pos); fill:none; stroke-width:2; stroke-linejoin:round; }
+  .chart .hair { stroke:var(--muted); } .chart .dot { fill:var(--pos); stroke:var(--panel); stroke-width:2; }
+  .chart .hit { fill:transparent; }
+  .trade { display:grid; grid-template-columns:1fr 290px; gap:12px; align-items:start; }
+  @media (max-width:900px) { .trade { grid-template-columns:1fr; } }
+  .chart.cv canvas { display:block; width:100%; height:max(480px, calc(100vh - 220px)); touch-action:none; cursor:crosshair; }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px; }
+  .panel select { display:block; width:100%; margin-top:4px; }
+  .panel .info { margin:10px 0; font-size:13px; }
+  label.chk { display:inline-flex; gap:5px; align-items:center; margin:0; }
+  label.chk input { display:inline; width:auto; margin:0; }
+  .legend { font-size:12px; gap:14px; margin:6px 0; }
+details.layers { position:relative; } details.layers[open] > label { display:flex; }
+details.layers[open] { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  .sw { display:inline-block; width:14px; height:3px; border-radius:2px; vertical-align:middle; margin-right:5px; }
+  .sides { gap:8px; flex-wrap:nowrap; }
+  .side { flex:1; display:flex; flex-direction:column; align-items:center; font-weight:600; }
+  .side small { font-weight:400; font-variant-numeric:tabular-nums; }
+  .side.buy[aria-pressed=true] { background:var(--up); border-color:var(--up); color:#fff; }
+  .side.sell[aria-pressed=true] { background:var(--down); border-color:var(--down); color:#fff; }
+  .btn.wide { width:100%; margin-top:6px; }
+  .primary.sell { background:var(--down); border-color:var(--down); }
+  .primary.buy { background:var(--up); border-color:var(--up); }
+  .btn.sm { padding:2px 8px; font-size:12px; }
+  .btn[aria-pressed=true] { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .picker { flex-basis:100%; } .picker .row { margin:4px 0; }
+  .picker input { display:inline-block; width:280px; margin:0; }
+  .chips { gap:6px; }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  .dlg-title { margin-top:0; }
+  .tip { position:fixed; pointer-events:none; background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:6px 9px; font-size:12px; box-shadow:0 2px 8px rgb(0 0 0 / .15); z-index:9; }
+  .tip b { font-size:13px; }
+  .err { color:var(--danger); white-space:pre-wrap; }
+  .empty { margin-top:80px; text-align:center; }
+  dialog { border:1px solid var(--line); border-radius:10px; background:var(--panel); color:inherit; padding:20px; width:440px; }
+  dialog::backdrop { background:rgb(0 0 0 / .35); }
+  label { display:block; margin-bottom:10px; font-size:13px; }
+  input, textarea { display:block; width:100%; margin-top:4px; padding:7px 9px; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:inherit; font:inherit; }
+  textarea { font-family:ui-monospace, monospace; font-size:12px; resize:vertical; }
+</style>
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<aside>
+  <header>Tài khoản <button class="btn primary" id="add" aria-label="Thêm tài khoản">+ Thêm</button></header>
+  <ul id="list" aria-label="Danh sách tài khoản"></ul>
+</aside>
+
+<main id="main">
+  <div class="empty muted">Chưa có tài khoản. Bấm <b>+ Thêm</b> để kết nối.</div>
+</main>
+
+<div class="tip" id="tip" hidden></div>
+
+<dialog id="dlg" aria-labelledby="dlg-title">
+  <form id="form" method="dialog">
+    <h1 id="dlg-title">Thêm tài khoản</h1>
+    <p class="muted">Private key được lưu trong macOS Keychain.</p>
+    <label>Tên hiển thị <input name="name" placeholder="VD: Standard USD"></label>
+    <label>Account ID * <input name="account_id" required inputmode="numeric" pattern="[1-9][0-9]*"></label>
+    <label>API key * <input name="api_key" required placeholder="exnsk-..." autocomplete="off" spellcheck="false"></label>
+    <label>Private key (128 hex) * <textarea name="private_key" required rows="3" autocomplete="off" spellcheck="false"></textarea></label>
+    <label>Gateway host (DNS widget, không bắt buộc) <input name="gateway" placeholder="Bỏ trống = https://api.exness.com" spellcheck="false"></label>
+    <p class="err" id="form-err" role="alert"></p>
+    <div class="row" style="justify-content:flex-end; margin-bottom:0">
+      <button class="btn" type="button" id="cancel">Hủy</button>
+      <button class="btn primary" type="submit">Lưu</button>
+    </div>
+  </form>
+</dialog>
+</body>
+</html>

@@ -1,0 +1,9 @@
+/target
+/gen
+/data
+/.claude
+.env
+*.env
+*.pem
+.DS_Store
+node_modules
